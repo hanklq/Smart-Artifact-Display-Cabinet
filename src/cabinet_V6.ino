@@ -145,7 +145,7 @@ void processZones() {
   if (currentDistance < 10 && currentDistance > 0) {
     if (!dangerActive) {
       dangerActive = true;
-      buzzerMuted = false; // Reset mute khi có nguy hiểm mới
+      buzzerMuted = false; // Reset mute when new threat happened
       startClosing(); 
       
       if (!dangerLogged) {
@@ -201,9 +201,8 @@ void processZones() {
   // --- ZONE CLEAR (> 20cm) ---
   if (currentDistance > 20 && digitalRead(PIN_IR) == HIGH) {
     if (dangerActive) {
-      dangerActive = false;
-      // KHÔNG reset buzzerMuted ở đây
-      // Buzzer tiếp tục toggle cho đến khi staff bấm V4
+      dangerActive = false;
+      // Buzzer keeps toggled until V4 button pressed
       Blynk.virtualWrite(V1, "Cabinet Status: Safe");
       
       dangerLogged = false;
@@ -260,8 +259,7 @@ void runSystemFeedback() {
       watchSequenceState = 0; 
     }
   }
-
-  // Không phụ thuộc vào dangerActive — chỉ dừng khi staff bấm V4
+
   if (!buzzerMuted) {
     if (millis() - lastBuzzerToggle >= 150) {
       lastBuzzerToggle = millis();
