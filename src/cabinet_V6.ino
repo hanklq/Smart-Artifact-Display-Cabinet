@@ -18,10 +18,9 @@
 #define PIN_ESP32_RX2   16  
 #define PIN_ESP32_TX2   17  
 
-/*
-RADAR CONTROL
-Increase RADAR_STEP for faster scan
-Angle velocity (degrees/s) = RADAR_STEP / RADAR_INTERVAL_MS * 1000
+/* RADAR CONTROL
+- Increase RADAR_STEP for faster scan
+- Formula: Angle velocity (degrees/s) = RADAR_STEP / RADAR_INTERVAL_MS * 1000
 E.g: STEP=2, INTERVAL=20ms → 100 degrees/s
 
 #define RADAR_STEP         5
