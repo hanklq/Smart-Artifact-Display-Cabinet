@@ -7,7 +7,7 @@
 #include <ESP32Servo.h>
 #include <DFRobotDFPlayerMini.h>
 
-// ──────────────── CẤU HÌNH PHẦN CỨNG (GPIO) ────────────────
+// GPIO PINS
 #define PIN_SG90        13  
 #define PIN_TRIG        26  
 #define PIN_ECHO        27  
@@ -18,14 +18,16 @@
 #define PIN_ESP32_RX2   16  
 #define PIN_ESP32_TX2   17  
 
-// ──────────────── RADAR SPEED CONTROL ────────────────
-// Tăng RADAR_STEP → quét nhanh hơn | Giảm → quét chậm hơn
-// Tốc độ (°/s) = RADAR_STEP / RADAR_INTERVAL_MS * 1000
-// Ví dụ: STEP=2, INTERVAL=20ms → 100°/s
+/*
+RADAR CONTROL
+Increase RADAR_STEP for faster scan
+Angle velocity (degrees/s) = RADAR_STEP / RADAR_INTERVAL_MS * 1000
+E.g: STEP=2, INTERVAL=20ms → 100 degrees/s
+
 #define RADAR_STEP         5
 #define RADAR_INTERVAL_MS  30
 
-// ──────────────── THÔNG SỐ CẤU HÌNH MẠNG ────────────────
+// Network config
 char auth[] = BLYNK_AUTH_TOKEN;
 char ssid[] = "Wifi_4";     
 char pass[] = "22345678"; 
@@ -35,7 +37,7 @@ Servo mg996r;
 DFRobotDFPlayerMini dfPlayer;
 HardwareSerial dfSerial(2); 
 
-// ──────────────── BIẾN TOÀN CỤC HỆ THỐNG ────────────────
+// Default parameters
 unsigned long lastRadarMove = 0;
 int currentAngle = 30;
 int angleDirection = RADAR_STEP;
@@ -71,7 +73,7 @@ bool dangerLogged = false;
 bool irDangerLogged = false;
 bool watchLogged = false;
 
-// ──────────────── PHƯƠNG THỨC QUẢN LÝ ÂM THANH ƯU TIÊN ────────────────
+// Audio play
 void playAudio(int track, int priority, unsigned long durationMs) {
   if (millis() > audioEndTime) {
     currentPriority = 5;
@@ -83,7 +85,7 @@ void playAudio(int track, int priority, unsigned long durationMs) {
   }
 }
 
-// ──────────────── ĐIỀU KHIỂN TỦ (NON-BLOCKING) ────────────────
+// Carbinet (non-blocking)
 void startOpening() {
   if (cabPos != OPEN) {
     cabState = OPENING;
@@ -118,14 +120,14 @@ void runCabinetStateMachine() {
   }
 }
 
-// ──────────────── CẢM BIẾN HỒNG NGOẠI IR (BẪY TRÊN CAO) ────────────────
+// IR sensor, for actions from upper side
 void checkIRSensor() {
   int irState = digitalRead(PIN_IR);
   
   if (irState == LOW) {
     if (!dangerActive) {
       dangerActive = true;
-      buzzerMuted = false; // Reset mute khi có nguy hiểm mới
+      buzzerMuted = false; // Reset mute when a new thread found
       startClosing();        
       
       if (!irDangerLogged) {
@@ -137,9 +139,9 @@ void checkIRSensor() {
   }
 }
 
-// ──────────────── XỬ LÝ CÁC PHÂN VÙNG RADAR (ZONES) ────────────────
+// Distance threshold configuration
 void processZones() {
-  // --- ZONE DANGER (< 10cm) ---
+  // --- DANGER ZONE (< 10cm) ---
   if (currentDistance < 10 && currentDistance > 0) {
     if (!dangerActive) {
       dangerActive = true;
@@ -155,7 +157,7 @@ void processZones() {
     return; 
   }
 
-  // --- ZONE WARN (10–15cm) ---
+  // --- WARNING ZONE (10–15cm) ---
   if (currentDistance >= 10 && currentDistance <= 15) {
     if (currentPriority > 1 || (currentPriority == 1 && millis() > audioEndTime)) {
       playAudio(1, 1, 7000); 
@@ -165,7 +167,7 @@ void processZones() {
     return;
   }
 
-  // --- ZONE WATCH (15–20cm) ---
+  // --- WATCHING (15–20cm) ---
   if (currentDistance > 15 && currentDistance <= 20) {
     if (lastWatchTime == 0) {
       lastWatchTime = millis();
@@ -211,7 +213,7 @@ void processZones() {
   }
 }
 
-// ──────────────── QUÉT RADAR MỖI 20MS (NON-BLOCKING) ────────────────
+// Scanning for each 20s
 void runRadarSweep() {
   if (millis() - lastRadarMove >= RADAR_INTERVAL_MS) {
     lastRadarMove = millis();
@@ -247,7 +249,7 @@ void runRadarSweep() {
   }
 }
 
-// ──────────────── ĐIỀU KHIỂN CHUỖI NHẠC TỰ ĐỘNG & BUZZER ────────────────
+// Buzzer and voice advertisement
 void runSystemFeedback() {
   if (millis() > audioEndTime) {
     currentPriority = 5; 
@@ -258,8 +260,7 @@ void runSystemFeedback() {
       watchSequenceState = 0; 
     }
   }
-
-  // Buzzer toggle liên tục khi chưa bị mute
+
   // Không phụ thuộc vào dangerActive — chỉ dừng khi staff bấm V4
   if (!buzzerMuted) {
     if (millis() - lastBuzzerToggle >= 150) {
@@ -273,17 +274,17 @@ void runSystemFeedback() {
   }
 }
 
-// ──────────────── QUẢN LÝ NÚT NHẤN VẬT LÝ ────────────────
+// Physical button 
 void runPhysicalButton() {
   int reading = digitalRead(PIN_BUTTON);
 
   if (reading != lastBtnState) {
     lastDebounceTime = millis();
-    lastBtnState = reading; // cập nhật ngay khi có thay đổi
+    lastBtnState = reading; // update right after changing
   }
 
   if ((millis() - lastDebounceTime) > 50) {
-    if (reading == LOW) { // chỉ cần LOW là đủ, không cần check lastBtnState
+    if (reading == LOW) { // only need LOW, no need to check lastBtnState
       Serial.println("Button pressed!");
       physicalMusicToggle++;
       if (physicalMusicToggle % 2 != 0) {
@@ -292,11 +293,11 @@ void runPhysicalButton() {
         playAudio(3, 3, 17000);
       }
       Blynk.virtualWrite(V1, "Guest pressed physical button");
-      lastDebounceTime = millis() + 500; // chặn spam nhấn liên tục
+      lastDebounceTime = millis() + 500; // avoid spamming
     }
   }
 }
-// ──────────────── ĐẨY DỮ LIỆU ĐỊNH KỲ LÊN BLYNK ────────────────
+// Data upload on BLYNK
 void sendBlynkTelemetry() {
   if (millis() - lastTelemetry >= 200) { 
     lastTelemetry = millis();
@@ -306,7 +307,7 @@ void sendBlynkTelemetry() {
   }
 }
 
-// ──────────────── GIAO TIẾP VỚI CÁC NÚT NHẤN APP BLYNK ────────────────
+// BLYNK's UI button
 BLYNK_WRITE(V2) { 
   if (param.asInt() == 1) {
     dangerActive = false; 
@@ -333,7 +334,7 @@ BLYNK_WRITE(V3) {
 BLYNK_WRITE(V4) { 
   if (param.asInt() == 1) {
     buzzerMuted = true;
-    digitalWrite(PIN_BUZZER, LOW); // Tắt ngay lập tức
+    digitalWrite(PIN_BUZZER, LOW);
     Blynk.virtualWrite(V1, "Buzzer Muted by Staff");
   }
 }
@@ -344,7 +345,7 @@ BLYNK_WRITE(V5) {
   }
 }
 
-// ──────────────── KHỞI TẠO HỆ THỐNG BAN ĐẦU ────────────────
+
 void setup() {
   Serial.begin(115200);
   
@@ -371,7 +372,7 @@ void setup() {
   Blynk.virtualWrite(V1, "System Ready - Safe");
 }
 
-// ──────────────── VÒNG LẶP CHÍNH ────────────────
+
 void loop() {
   Blynk.run();
   
